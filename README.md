@@ -39,19 +39,24 @@ Goals starting `calc:` run sandboxed Python; everything else searches the web. G
 ## Repo layout
 
 ```
+app/main.py         FastAPI endpoints (/run, /approve, /run/{id}, /health)
+app/graph.py        LangGraph orchestration: plan -> act (retry cycle) -> summarize
 app/agents.py       researcher, handoff, summarizer
 app/planner.py      deterministic plan-first decomposition
 app/tools.py        search + exec tools (timeouts, sandbox)
 app/guards.py       step/budget limits
-app/store.py        file run store + resume endpoint
+app/state.py        Postgres/Redis state + repeat-query cache, file fallback
+app/store.py        file run store
+app/mcp_server.py   MCP server exposing the calc tool
+app/mcp_client.py   MCP client for `mcp:` goals
 eval/scenarios.jsonl  20 tasks
-tests/              15 tests (contract shapes, guards, gates, persistence)
+tests/              23 tests (contract shapes, guards, gates, persistence, cache, MCP)
 SKILL.md            engineering log — decisions, numbers, failures
 ```
 
 ## Limitations (honest)
 
-- Planner is rules, not an LLM — open-ended goals get keyword routing, not reasoning. LangGraph is installed for the day workflows need real cycles.
-- State is files, not Postgres/Redis — resume contract proven, zero infra.
+- Planner is rules, not an LLM — open-ended goals get keyword routing, not reasoning. Execution runs through a LangGraph graph (plan -> act with bounded retries -> summarize, checkpointed).
+- State uses Postgres/Redis when reachable and falls back to files + memory otherwise — infra upgrades durability, never gates correctness.
 - Pricing is placeholder ($0.01/search) until real LLM billing plugs in.
 - Web search needs network; the sandbox here times out, so live-search scenarios assert safe handling, not live answers.
